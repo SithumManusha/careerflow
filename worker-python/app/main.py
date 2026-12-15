@@ -37,7 +37,9 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=True,
+    # No cookies are used (public NLP endpoints), so never send credentials
+    # with a wildcard origin.
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )

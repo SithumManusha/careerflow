@@ -4,6 +4,9 @@ import com.careerflow.dto.AuthRequest;
 import com.careerflow.dto.AuthResponse;
 import com.careerflow.entity.UserAccount;
 import com.careerflow.service.AuthService;
+import com.careerflow.service.LoginAttemptService;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.HttpStatus;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
@@ -17,9 +20,11 @@ import java.util.Map;
 public class AuthController {
 
     private final AuthService authService;
+    private final LoginAttemptService loginAttemptService;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, LoginAttemptService loginAttemptService) {
         this.authService = authService;
+        this.loginAttemptService = loginAttemptService;
     }
 
     @PostMapping("/register")
@@ -35,11 +40,20 @@ public class AuthController {
 
     @PostMapping("/login")
     @Operation(summary = "Login with email and password")
-    public ResponseEntity<?> login(@RequestBody AuthRequest request) {
+    public ResponseEntity<?> login(@RequestBody AuthRequest request, HttpServletRequest servletRequest) {
+        String email = request.getEmail() == null ? "" : request.getEmail().toLowerCase().trim();
+        String attemptKey = email + "|" + servletRequest.getRemoteAddr();
+
+        if (loginAttemptService.isBlocked(attemptKey)) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .body(Map.of("error", "Too many failed login attempts. Please try again in 15 minutes."));
+        }
         try {
             AuthResponse response = authService.login(request);
+            loginAttemptService.recordSuccess(attemptKey);
             return ResponseEntity.ok(response);
         } catch (IllegalArgumentException e) {
+            loginAttemptService.recordFailure(attemptKey);
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }
     }

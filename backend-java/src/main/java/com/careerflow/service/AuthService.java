@@ -9,6 +9,7 @@ import com.careerflow.repository.UserAccountRepository;
 import com.careerflow.repository.UserCVDraftRepository;
 import com.careerflow.repository.UserScanRecordRepository;
 import jakarta.annotation.PostConstruct;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.nio.charset.StandardCharsets;
@@ -29,6 +30,11 @@ public class AuthService {
     // Token -> UserAccount mapping (thread-safe session token store)
     private final Map<String, Long> sessionTokens = new ConcurrentHashMap<>();
 
+    // BCrypt keeps its own per-password salt inside the hash string.
+    // The legacy `salt` column is kept (non-null) and set to this marker for BCrypt users.
+    static final String BCRYPT_MARKER = "bcrypt";
+    private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
+
     public AuthService(UserAccountRepository userAccountRepository,
                        UserScanRecordRepository scanRecordRepository,
                        UserCVDraftRepository cvDraftRepository) {
@@ -40,9 +46,8 @@ public class AuthService {
     @PostConstruct
     public void seedDemoUser() {
         if (!userAccountRepository.existsByEmail("demo@careerflow.dev")) {
-            String salt = generateSalt();
-            String hash = hashPassword("demo123", salt);
-            UserAccount demoUser = new UserAccount("demo@careerflow.dev", hash, salt, "Sithum Manusha");
+            String hash = passwordEncoder.encode("demo123");
+            UserAccount demoUser = new UserAccount("demo@careerflow.dev", hash, BCRYPT_MARKER, "Sithum Manusha");
             userAccountRepository.save(demoUser);
         }
     }
@@ -58,12 +63,11 @@ public class AuthService {
             throw new IllegalArgumentException("Email is already registered");
         }
 
-        String salt = generateSalt();
-        String hash = hashPassword(request.getPassword(), salt);
+        String hash = passwordEncoder.encode(request.getPassword());
         String name = request.getFullName() != null && !request.getFullName().isBlank() 
                 ? request.getFullName().trim() : "Software Engineer Candidate";
 
-        UserAccount user = new UserAccount(request.getEmail().toLowerCase().trim(), hash, salt, name);
+        UserAccount user = new UserAccount(request.getEmail().toLowerCase().trim(), hash, BCRYPT_MARKER, name);
         user = userAccountRepository.save(user);
 
         String token = issueToken(user.getId());
@@ -81,9 +85,15 @@ public class AuthService {
         }
 
         UserAccount user = userOpt.get();
-        String checkHash = hashPassword(request.getPassword(), user.getSalt());
-        if (!checkHash.equals(user.getPasswordHash())) {
+        if (!passwordMatches(request.getPassword(), user)) {
             throw new IllegalArgumentException("Invalid email or password");
+        }
+
+        // Transparently upgrade accounts created with the old SHA-256 scheme
+        if (!isBcrypt(user)) {
+            user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
+            user.setSalt(BCRYPT_MARKER);
+            userAccountRepository.save(user);
         }
 
         String token = issueToken(user.getId());
@@ -116,6 +126,25 @@ public class AuthService {
         return Base64.getEncoder().encodeToString(salt);
     }
 
+    private boolean isBcrypt(UserAccount user) {
+        String hash = user.getPasswordHash();
+        return BCRYPT_MARKER.equals(user.getSalt()) || (hash != null && hash.startsWith("$2"));
+    }
+
+    private boolean passwordMatches(String rawPassword, UserAccount user) {
+        if (isBcrypt(user)) {
+            return passwordEncoder.matches(rawPassword, user.getPasswordHash());
+        }
+        String legacy = hashPassword(rawPassword, user.getSalt());
+        return MessageDigest.isEqual(
+                legacy.getBytes(StandardCharsets.UTF_8),
+                user.getPasswordHash().getBytes(StandardCharsets.UTF_8));
+    }
+
+    /**
+     * Legacy salted SHA-256 hash. Only used to verify (and then upgrade)
+     * accounts created before the switch to BCrypt.
+     */
     public String hashPassword(String password, String salt) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
