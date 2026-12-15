@@ -6,7 +6,7 @@ A production-grade, full-stack ATS resume optimization and technical interview p
 [![CodeQL Security](https://github.com/SithumManusha/careerflow/actions/workflows/codeql.yml/badge.svg)](https://github.com/SithumManusha/careerflow/actions/workflows/codeql.yml)
 [![Docker GHCR](https://img.shields.io/badge/Containers-GHCR.io-blue?logo=docker)](https://github.com/SithumManusha/careerflow/pkgs/container/careerflow-backend)
 [![AI Engine](https://img.shields.io/badge/AI%20Engine-Gemini%204%20Hydrogen%20%2B%20TF--IDF-orange?logo=google)](https://aistudio.google.com/)
-[![Tests](https://img.shields.io/badge/Tests-26%20Passed%20(JUnit%20%7C%20Pytest%20%7C%20Playwright)-brightgreen)](#-running-tests)
+[![Tests](https://img.shields.io/badge/Tests-33%20Passed%20(JUnit%20%7C%20Pytest%20%7C%20Playwright)-brightgreen)](#-running-tests)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 > 🌐 **Live Web Application:** [https://careerflow-pink.vercel.app](https://careerflow-pink.vercel.app)  
@@ -58,7 +58,7 @@ flowchart LR
 | **AI & NLP Worker** | Python 3.12, FastAPI, Scikit-learn, Google Gemini 4 Hydrogen | TF-IDF vectorization, Cosine similarity, GenAI Google XYZ rewriter |
 | **Database & Cache** | PostgreSQL / H2 In-Memory, Redis | Relational tenant isolation, token-bucket rate limiter |
 | **DevOps & CI/CD** | GitHub Actions, GHCR, Multi-Stage Docker, Render Cloud | Automated test matrix, container publishing, rolling deploy |
-| **Testing** | JUnit 5, Pytest, Playwright | Unit, concurrency, NLP regression, and E2E coverage (26 tests) |
+| **Testing** | JUnit 5, Pytest, Playwright | Unit, concurrency, NLP regression, and E2E coverage (33 tests) |
 
 ---
 
@@ -140,10 +140,10 @@ npm run dev
 
 ## 🧪 Running Tests
 
-The platform maintains 100% automated test pass rates across 26 test suites:
+The platform maintains 100% automated test pass rates across 33 tests:
 
 ```bash
-# 1. Java Spring Boot Unit & Concurrency Tests (7 tests)
+# 1. Java Spring Boot Unit & Concurrency Tests (11 tests)
 cd backend-java
 mvn test
 
@@ -151,7 +151,7 @@ mvn test
 cd worker-python
 pytest test_rag.py test_interview.py -v
 
-# 3. Playwright End-to-End Tests (7 tests)
+# 3. Playwright End-to-End Tests (10 tests)
 cd e2e-tests
 npx playwright test
 ```
