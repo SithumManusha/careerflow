@@ -17,6 +17,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -91,5 +92,37 @@ public class AuthServiceTest {
 
         AuthRequest req = new AuthRequest("user@careerflow.dev", "wrongPass", null);
         assertThrows(IllegalArgumentException.class, () -> authService.login(req));
+    }
+
+    @Test
+    void testRegisterStoresBcryptHashNotPlainOrSha() {
+        when(userAccountRepository.existsByEmail("bcrypt@careerflow.dev")).thenReturn(false);
+        when(userAccountRepository.save(any(UserAccount.class))).thenAnswer(invocation -> {
+            UserAccount u = invocation.getArgument(0);
+            u.setId(101L);
+            return u;
+        });
+
+        authService.register(new AuthRequest("bcrypt@careerflow.dev", "password123", "Test"));
+
+        verify(userAccountRepository).save(argThat(u ->
+                u.getPasswordHash().startsWith("$2") && !u.getPasswordHash().contains("password123")));
+    }
+
+    @Test
+    void testLegacyShaPasswordIsUpgradedToBcryptOnLogin() {
+        String salt = "legacySalt";
+        UserAccount legacyUser = new UserAccount("old@careerflow.dev",
+                authService.hashPassword("secretPass", salt), salt, "Legacy User");
+        legacyUser.setId(300L);
+        when(userAccountRepository.findByEmail("old@careerflow.dev")).thenReturn(Optional.of(legacyUser));
+
+        authService.login(new AuthRequest("old@careerflow.dev", "secretPass", null));
+
+        assertTrue(legacyUser.getPasswordHash().startsWith("$2"));
+        verify(userAccountRepository).save(legacyUser);
+
+        // Same password still works after the upgrade
+        assertNotNull(authService.login(new AuthRequest("old@careerflow.dev", "secretPass", null)).getToken());
     }
 }
